@@ -1,0 +1,26 @@
+enum Status {
+  Active
+  Sold
+  Cancelled
+}
+
+type CollectionCreated @entity {
+  id: ID!
+  block: Int!
+  creator: String! @index
+  collectionAddress: String!
+  name: String!
+  symbol: String!
+  txHash: String!
+}
+
+type Listing @entity {
+  id: ID!
+  block: Int!
+  seller: String! @index
+  collectionAddress: String!
+  status: Status!
+  tokenId: BigInt!
+  price: BigInt!
+  txHash: String!
+}
