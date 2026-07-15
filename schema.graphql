@@ -4,6 +4,14 @@ enum Status {
   Cancelled
 }
 
+type Minted @entity {
+  id: ID!
+  block: Int!
+  to: String! @index
+  amount: BigInt!
+  txHash: String!
+}
+
 type CollectionCreated @entity {
   id: ID!
   block: Int!

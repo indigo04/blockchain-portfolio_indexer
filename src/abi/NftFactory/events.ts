@@ -2,9 +2,10 @@ import { address, string, uint64 } from '@subsquid/evm-codec'
 import { event, indexed } from '../abi.support.js'
 import type { EventParams as EParams } from '../abi.support.js'
 
-/** CollectionCreated(address,string,string) */
-export const CollectionCreated = event('0x3454b57f2dca4f5a54e8358d096ac9d1a0d2dab98991ddb89ff9ea1746260617', {
+/** CollectionCreated(address,address,string,string) */
+export const CollectionCreated = event('0x5fead977881b23a0dbf2f905699203f29cefea57a576d2d4f412523191258e84', {
     collectionAddress: indexed(address),
+    creator: indexed(address),
     name: string,
     symbol: string,
 })

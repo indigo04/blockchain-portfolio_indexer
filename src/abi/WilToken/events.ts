@@ -16,6 +16,13 @@ export const Initialized = event('0xc7f505b2f371ae2175ee4913f4499e1f2633a7b59363
 })
 export type InitializedEventArgs = EParams<typeof Initialized>
 
+/** Minted(address,uint256) */
+export const Minted = event('0x30385c845b448a36257a6a1716e6ad2e1bc2cbe333cde1e69fe849ad6511adfe', {
+    to: indexed(address),
+    amount: uint256,
+})
+export type MintedEventArgs = EParams<typeof Minted>
+
 /** OwnershipTransferred(address,address) */
 export const OwnershipTransferred = event('0x8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e0', {
     previousOwner: indexed(address),

@@ -2,13 +2,18 @@ import { EvmBatchProcessor } from "@subsquid/evm-processor";
 import { TypeormDatabase } from "@subsquid/typeorm-store";
 import * as marketplaceAbi from "./abi/Marketplace";
 import * as factoryAbi from "./abi/NftFactory";
-import { CollectionCreated, Listing, Status } from "./model";
+import * as tokenABI from "./abi/WilToken";
+import { CollectionCreated, Listing, Status, Minted } from "./model";
+import { In } from "typeorm";
 
 const NFTFACTORY_ADDRESS =
-  "0xAF53BCC64E1391E6A2501c6aB2E8f0A2170E53f0".toLowerCase();
+  "0x594A089a67Fce318977b23cD7e89340fA588133C".toLowerCase();
 
 const MARKETPLACE_ADDRESS =
-  "0xb3501Bb4d129A14831197C0c7793A5ce077Ca693".toLowerCase();
+  "0xF2f314a96650dDBb29a5024363779e154fC74248".toLowerCase();
+
+const WIL_TOKEN_ADDRESS =
+  "0x31D9052DfC3A6Ed999a64595B27863E2DDA1d79B".toLowerCase();
 
 const processor = new EvmBatchProcessor()
   .setGateway({
@@ -27,14 +32,14 @@ const processor = new EvmBatchProcessor()
       topics: true,
       data: true,
       transactionHash: true,
-      transaction: true,
-    },
-    transaction: {
-      from: true,
     },
   })
   .setBlockRange({
-    from: 11221101,
+    from: 11276499,
+  })
+  .addLog({
+    address: [WIL_TOKEN_ADDRESS],
+    topic0: [tokenABI.events.Minted.topic],
   })
   .addLog({
     address: [NFTFACTORY_ADDRESS],
@@ -53,6 +58,41 @@ const db = new TypeormDatabase({ supportHotBlocks: true });
 processor.run(db, async (ctx) => {
   const listingsMap = new Map<string, Listing>();
   const collectionsMap = new Map<string, CollectionCreated>();
+  const minteds: Minted[] = [];
+
+  const neededListingIds = new Set<string>();
+
+  for (let block of ctx.blocks) {
+    for (let log of block.logs) {
+      const addr = log.address.toLowerCase();
+      const topic0 = log.topics[0];
+
+      if (addr === MARKETPLACE_ADDRESS) {
+        if (
+          topic0 === marketplaceAbi.events.NFTSold.topic ||
+          topic0 === marketplaceAbi.events.ListingCanceled.topic
+        ) {
+          let decoded;
+          if (topic0 === marketplaceAbi.events.NFTSold.topic) {
+            decoded = marketplaceAbi.events.NFTSold.decode(log);
+          } else {
+            decoded = marketplaceAbi.events.ListingCanceled.decode(log);
+          }
+          const listingId = `${decoded.nftContract.toLowerCase()}-${decoded.tokenId.toString()}`;
+          neededListingIds.add(listingId);
+        }
+      }
+    }
+  }
+
+  if (neededListingIds.size > 0) {
+    const existingListings = await ctx.store.findBy(Listing, {
+      id: In([...neededListingIds]),
+    });
+    for (const listing of existingListings) {
+      listingsMap.set(listing.id, listing);
+    }
+  }
 
   for (let block of ctx.blocks) {
     for (let log of block.logs) {
@@ -60,10 +100,27 @@ processor.run(db, async (ctx) => {
       const topic0 = log.topics[0];
 
       if (
+        addr === WIL_TOKEN_ADDRESS &&
+        topic0 === tokenABI.events.Minted.topic
+      ) {
+        let { to, amount } = tokenABI.events.Minted.decode(log);
+
+        minteds.push(
+          new Minted({
+            id: log.id,
+            block: block.header.height,
+            to: to.toLowerCase(),
+            amount: amount,
+            txHash: log.transactionHash,
+          }),
+        );
+      }
+
+      if (
         addr === NFTFACTORY_ADDRESS &&
         topic0 === factoryAbi.events.CollectionCreated.topic
       ) {
-        let { collectionAddress, name, symbol } =
+        let { collectionAddress, name, symbol, creator } =
           factoryAbi.events.CollectionCreated.decode(log);
 
         const id = collectionAddress.toLowerCase();
@@ -74,7 +131,7 @@ processor.run(db, async (ctx) => {
             id: id,
             block: block.header.height,
             collectionAddress: id,
-            creator: log.transaction?.from.toLowerCase() || "",
+            creator: creator.toLowerCase(),
             name,
             symbol,
             txHash: log.transactionHash,
@@ -115,9 +172,7 @@ processor.run(db, async (ctx) => {
 
         const listingId = `${nftContract.toLowerCase()}-${tokenId.toString()}`;
 
-        let listing =
-          listingsMap.get(listingId) ||
-          (await ctx.store.get(Listing, listingId));
+        let listing = listingsMap.get(listingId);
 
         if (listing) {
           listing.status = Status.Sold;
@@ -138,9 +193,7 @@ processor.run(db, async (ctx) => {
 
         const listingId = `${nftContract.toLowerCase()}-${tokenId.toString()}`;
 
-        let listing =
-          listingsMap.get(listingId) ||
-          (await ctx.store.get(Listing, listingId));
+        let listing = listingsMap.get(listingId);
 
         if (listing) {
           listing.status = Status.Cancelled;
@@ -154,8 +207,15 @@ processor.run(db, async (ctx) => {
     }
   }
 
-  if (collectionsMap.size > 0)
-    await ctx.store.upsert([...collectionsMap.values()]);
+  if (collectionsMap.size > 0) {
+    await ctx.store.save([...collectionsMap.values()]);
+  }
 
-  if (listingsMap.size > 0) await ctx.store.upsert([...listingsMap.values()]);
+  if (listingsMap.size > 0) {
+    await ctx.store.save([...listingsMap.values()]);
+  }
+
+  if (minteds.length > 0) {
+    await ctx.store.save(minteds);
+  }
 });
