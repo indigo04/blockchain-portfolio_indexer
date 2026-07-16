@@ -1,4 +1,5 @@
-import {Entity as Entity_, Column as Column_, PrimaryColumn as PrimaryColumn_, IntColumn as IntColumn_, StringColumn as StringColumn_, Index as Index_, BigIntColumn as BigIntColumn_} from "@subsquid/typeorm-store"
+import {Entity as Entity_, Column as Column_, PrimaryColumn as PrimaryColumn_, IntColumn as IntColumn_, StringColumn as StringColumn_, Index as Index_, ManyToOne as ManyToOne_, Relation as Relation_, BigIntColumn as BigIntColumn_} from "@subsquid/typeorm-store"
+import {CollectionCreated} from "./collectionCreated.model"
 import {Status} from "./_status"
 
 @Entity_()
@@ -17,8 +18,9 @@ export class Listing {
     @StringColumn_({nullable: false})
     seller!: string
 
-    @StringColumn_({nullable: false})
-    collectionAddress!: string
+    @Index_()
+    @ManyToOne_(() => CollectionCreated, {nullable: true})
+    collection!: Relation_<CollectionCreated>
 
     @Column_("varchar", {length: 9, nullable: false})
     status!: Status

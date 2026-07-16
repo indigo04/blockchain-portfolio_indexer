@@ -26,7 +26,7 @@ type Listing @entity {
   id: ID!
   block: Int!
   seller: String! @index
-  collectionAddress: String!
+  collection: CollectionCreated!
   status: Status!
   tokenId: BigInt!
   price: BigInt!

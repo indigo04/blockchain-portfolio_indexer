@@ -61,11 +61,17 @@ processor.run(db, async (ctx) => {
   const minteds: Minted[] = [];
 
   const neededListingIds = new Set<string>();
+  const neededCollectionIds = new Set<string>();
 
   for (let block of ctx.blocks) {
     for (let log of block.logs) {
       const addr = log.address.toLowerCase();
       const topic0 = log.topics[0];
+
+      if (topic0 === marketplaceAbi.events.NFTListed.topic) {
+        const decoded = marketplaceAbi.events.NFTListed.decode(log);
+        neededCollectionIds.add(decoded.nftContract.toLowerCase());
+      }
 
       if (addr === MARKETPLACE_ADDRESS) {
         if (
@@ -91,6 +97,16 @@ processor.run(db, async (ctx) => {
     });
     for (const listing of existingListings) {
       listingsMap.set(listing.id, listing);
+    }
+  }
+
+  const collectionsDbMap = new Map<string, CollectionCreated>();
+  if (neededCollectionIds.size > 0) {
+    const existingCollections = await ctx.store.findBy(CollectionCreated, {
+      id: In([...neededCollectionIds]),
+    });
+    for (const col of existingCollections) {
+      collectionsDbMap.set(col.id, col);
     }
   }
 
@@ -124,19 +140,17 @@ processor.run(db, async (ctx) => {
           factoryAbi.events.CollectionCreated.decode(log);
 
         const id = collectionAddress.toLowerCase();
+        const collection = new CollectionCreated({
+          id: id,
+          block: block.header.height,
+          collectionAddress: id,
+          creator: creator.toLowerCase(),
+          name,
+          symbol,
+          txHash: log.transactionHash,
+        });
 
-        collectionsMap.set(
-          id,
-          new CollectionCreated({
-            id: id,
-            block: block.header.height,
-            collectionAddress: id,
-            creator: creator.toLowerCase(),
-            name,
-            symbol,
-            txHash: log.transactionHash,
-          }),
-        );
+        collectionsMap.set(id, collection);
       }
 
       if (
@@ -146,21 +160,31 @@ processor.run(db, async (ctx) => {
         let { tokenId, price, nftContract, seller } =
           marketplaceAbi.events.NFTListed.decode(log);
 
+        const colId = nftContract.toLowerCase();
         const listingId = `${nftContract.toLowerCase()}-${tokenId.toString()}`;
 
-        listingsMap.set(
-          listingId,
-          new Listing({
-            id: listingId,
-            block: block.header.height,
-            tokenId: BigInt(tokenId),
-            price: BigInt(price),
-            collectionAddress: nftContract.toLowerCase(),
-            status: Status.Active,
-            seller: seller.toLowerCase(),
-            txHash: log.transactionHash,
-          }),
-        );
+        const collection =
+          collectionsMap.get(colId) || collectionsDbMap.get(colId);
+
+        if (collection) {
+          listingsMap.set(
+            listingId,
+            new Listing({
+              id: listingId,
+              block: block.header.height,
+              tokenId: BigInt(tokenId),
+              price: BigInt(price),
+              collection: collection,
+              status: Status.Active,
+              seller: seller.toLowerCase(),
+              txHash: log.transactionHash,
+            }),
+          );
+        } else {
+          ctx.log.error(
+            `Cannot list NFT. Collection ${colId} was not found in DB or current batch.`,
+          );
+        }
       }
 
       if (
