@@ -1,30 +1,42 @@
-Dependencies: Node.js, Docker.
+## Author: indigo04
 
-## Quickstart
+### Contracts
 
-```bash
-# 0. Install @subsquid/cli a.k.a. the sqd command globally
-npm i -g @subsquid/cli
-
-# 1. Retrieve the template
-sqd init showcase01 -t https://github.com/subsquid-labs/showcase01-all-usdc-transfers
-cd showcase01
-
-# 2. Install dependencies
-npm ci
-
-# 3. Start a Postgres database container and detach
-sqd up
-
-# 4. Build and start the processor
-sqd process
-
-# 5. The command above will block the terminal
-#    being busy with fetching the chain data, 
-#    transforming and storing it in the target database.
-#
-#    To start the graphql server open the separate terminal
-#    and run
-sqd serve
 ```
-A GraphiQL playground will be available at [localhost:4350/graphql](http://localhost:4350/graphql).
+https://github.com/indigo04/blockchain-portfolio_contracts
+```
+
+### Indexer
+
+```
+https://github.com/indigo04/blockchain-portfolio_indexer
+```
+
+### Frontend
+
+```
+https://github.com/indigo04/blockchain-portfolio_website
+```
+
+### Preview
+
+```
+https://blockchain-portfolio-website-s6at.vercel.app
+```
+
+### Contracts Addresses
+```
+0x594A089a67Fce318977b23cD7e89340fA588133C - NFT Factory
+```
+
+```
+0x31D9052DfC3A6Ed999a64595B27863E2DDA1d79B - ERC20 Token
+```
+
+```
+0xF2f314a96650dDBb29a5024363779e154fC74248 - Marketplace
+```
+
+```
+0x60405D07024822a8E3FC4E0F7eeeAF4C490F2A14 - ERC721 Token
+```
